@@ -1,93 +1,98 @@
 public with sharing class FlexTemplateController {
 
+    @AuraEnabled
+    public static String getFlexTemplateResponse(String AccName, String rating) {
+        try {
+            // Query Account
+            Account acc = [SELECT Id, Name, Rating FROM Account WHERE Name LIKE :AccName LIMIT 1];
 
-@AuraEnabled
-public static String getFlexTemplateResponse(String AccName , String rating){
+            // Query Products
+            List<Product2> products = [SELECT Id, Name, Rating__c FROM Product2 WHERE Rating__c = :rating LIMIT 2];
+            if (products.isEmpty()) {
+                System.debug('⚠ No Product2 found for rating: ' + rating);
+            }
 
-    // get Account record 
-    Account acc = [SELECT Id, Name, Rating FROM Account WHERE Name like :AccName LIMIT 1];
+            // Query Soft Drinks
+            List<Soft_Drink__c> softDrinks = [SELECT Id, Name, Rating__c FROM Soft_Drink__c WHERE Rating__c = :rating LIMIT 2];
+            if (softDrinks.isEmpty()) {
+                System.debug('⚠ No Soft_Drink__c found for rating: ' + rating);
+            }
 
-    // get Product2 where rating__C = rating
-    LIST<Product2> products = [SELECT Id, Name, Rating__c FROM Product2 WHERE Rating__c = :rating LIMIT 2];
+            // Build wrapped values
+            Map<String, ConnectApi.WrappedValue> valueMap = new Map<String, ConnectApi.WrappedValue>();
 
-// get Soft_Drink__C where rating__C = rating
-    LIST<Soft_Drink__c> softDrinks = [SELECT Id, Name, Rating__c FROM Soft_Drink__c WHERE Rating__c = :rating LIMIT 2];
+            // Account wrapped value
+            Map<String, String> accountMap = new Map<String, String>{ 'id' => acc.Id };
+            ConnectApi.WrappedValue accountWrapped = new ConnectApi.WrappedValue();
+            accountWrapped.value = accountMap;
+            valueMap.put('Input:Account', accountWrapped);
 
-    
+            // Case wrapped value
+            Case caseRecord = [SELECT Id FROM Case LIMIT 1];
+            Map<String, String> caseMap = new Map<String, String>();
+            caseMap.put('id', caseRecord.Id);
+            ConnectApi.WrappedValue caseWrapped = new ConnectApi.WrappedValue();
+            caseWrapped.value = caseMap;
+            valueMap.put('Input:Case', caseWrapped);
 
-             
+            // Soft Drink Order wrapped value
+            List<Soft_Drink_Order__c> softDrinkOrders = [SELECT Id, Name FROM Soft_Drink_Order__c LIMIT 1];
+            if (softDrinkOrders.isEmpty()) {
+                throw new AuraHandledException('No Soft_Drink_Order__c found.');
+            }
+            Map<String, String> softDrinkOrderMap = new Map<String, String>();
+            softDrinkOrderMap.put('id', softDrinkOrders[0].Id);
+            ConnectApi.WrappedValue softDrinkOrderWrapped = new ConnectApi.WrappedValue();
+            softDrinkOrderWrapped.value = softDrinkOrderMap;
+            valueMap.put('Input:Soft_Drink_Order', softDrinkOrderWrapped);
 
-        Map<String, String> account = new Map<String, String>();
-        account.put('id', acc.Id); 
+            // Product wrapped value - only if exists
+            if (!products.isEmpty()) {
+                Map<String, String> productMap = new Map<String, String>{ 'id' => products[0].Id };
+                ConnectApi.WrappedValue productWrapped = new ConnectApi.WrappedValue();
+                productWrapped.value = productMap;
+                valueMap.put('Input:Product', productWrapped);
+            }
 
-        Map<String, String> Product1Map = new Map<String, String>();
-        Product1Map.put('id', products[0].Id); 
+            // Soft Drink wrapped value - only if exists
+            if (!softDrinks.isEmpty()) {
+                Map<String, String> softDrinkMap = new Map<String, String>{ 'id' => softDrinks[0].Id };
+                ConnectApi.WrappedValue softDrinkWrapped = new ConnectApi.WrappedValue();
+                softDrinkWrapped.value = softDrinkMap;
+                valueMap.put('Input:Soft_Drink', softDrinkWrapped);
+            }
 
-        Map<String, String> Product2Map = new Map<String, String>();
-        Product2Map.put('id',  products[1].Id); 
+            System.debug('💡 Value Map keys sent to Einstein LLM: ' + valueMap.keySet());
+            System.debug('💡 Full Value Map: ' + valueMap);
 
+            // Configure LLM input
+            ConnectApi.EinsteinPromptTemplateGenerationsInput executeTemplateInput = new ConnectApi.EinsteinPromptTemplateGenerationsInput();
+            executeTemplateInput.additionalConfig = new ConnectApi.EinsteinLlmAdditionalConfigInput();
+            executeTemplateInput.additionalConfig.applicationName = 'PromptBuilderPreview';  // Use your own app name here
+            executeTemplateInput.isPreview = false;
+            executeTemplateInput.inputParams = valueMap;
 
-        Map<String, String> softDrink1Map = new Map<String, String>();
-        softDrink1Map.put('id', softDrinks[0].Id); 
+            // Call Einstein LLM
+            ConnectApi.EinsteinPromptTemplateGenerationsRepresentation generationsOutput =
+                ConnectApi.EinsteinLLM.generateMessagesForPromptTemplate('Customer_Pitch', executeTemplateInput);
 
-        Map<String, String> softDrink2Map = new Map<String, String>();
-        softDrink2Map.put('id',  softDrinks[1].Id);  
+            // Process response safely
+            if (generationsOutput != null
+                && generationsOutput.generations != null
+                && !generationsOutput.generations.isEmpty()) {
 
+                String outputText = generationsOutput.generations[0].text;
+                System.debug('🎯 Prompt Output: ' + outputText);
+                return outputText;
 
-        // Build input map
-           Map<String,ConnectApi.WrappedValue> valueMap = new Map<String,ConnectApi.WrappedValue>();
-        // Add wrapped values to map
+            } else {
+                System.debug('⚠ No generations returned from Einstein LLM. Full Output: ' + JSON.serializePretty(generationsOutput));
+                return 'No response generated by Einstein LLM — check prompt template inputs.';
+            }
 
-
-        ConnectApi.WrappedValue accountWrappedValue = new ConnectApi.WrappedValue();
-        accountWrappedValue.value = account;
-
-        ConnectApi.WrappedValue Product1Wrapped = new ConnectApi.WrappedValue();
-        Product1Wrapped.value = Product1Map;
-
-        ConnectApi.WrappedValue Product2Wrapped = new ConnectApi.WrappedValue();
-        Product2Wrapped.value = Product2Map;
-
-        ConnectApi.WrappedValue SoftDrink1Wrapped = new ConnectApi.WrappedValue();
-        SoftDrink1Wrapped.value = softDrink1Map;
-
-        ConnectApi.WrappedValue softDrink2Wrapped = new ConnectApi.WrappedValue();
-        softDrink2Wrapped.value = softDrink2Map;
-
-
-
-
-        valueMap.put('Input:Account', accountWrappedValue);
-        valueMap.put('Input:Product', Product1Wrapped);
-        valueMap.put('Input:Product_2', Product2Wrapped);
-        valueMap.put('Input:Soft_Drink', SoftDrink1Wrapped);
-        valueMap.put('Input:Soft_Drink2', softDrink2Wrapped);
-
-        // Configure invocation parameters
-ConnectApi.EinsteinPromptTemplateGenerationsInput executeTemplateInput = new ConnectApi.EinsteinPromptTemplateGenerationsInput();
-executeTemplateInput.additionalConfig = new ConnectApi.EinsteinLlmAdditionalConfigInput();
-executeTemplateInput.additionalConfig.applicationName = 'PromptBuilderPreview';
-executeTemplateInput.isPreview = false;
-executeTemplateInput.inputParams = valueMap;
-
-try {
-    // Call the service
-
-    // Call the service
-ConnectApi.EinsteinPromptTemplateGenerationsRepresentation generationsOutput = 
-ConnectApi.EinsteinLLM.generateMessagesForPromptTemplate('Customer_Pitch', executeTemplateInput); 
-
-// Consume response
-System.debug('Prompt Testing: ' + generationsOutput.generations[0].text);
-
- return generationsOutput.generations[0].text;
-
-} catch (Exception e) {
-    System.debug(e.getMessage());
-    throw e;
-}
-        
-
-
-}
+        } catch (Exception e) {
+            System.debug('❌ Error in getFlexTemplateResponse: ' + e.getMessage());
+            return 'Error: ' + e.getMessage();
+        }
+    }
 }

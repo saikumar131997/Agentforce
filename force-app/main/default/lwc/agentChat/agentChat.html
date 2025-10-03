@@ -1,0 +1,61 @@
+<template>
+    <lightning-card title="Agent Chat" icon-name="utility:chat">
+        <div class="slds-var-p-around_medium">
+            <!-- Input Area - moved to top -->
+            <div class="input-container">
+                <lightning-input 
+                    class="message-input"
+                    type="text"
+                    placeholder="Type your message here..."
+                    value={currentMessage}
+                    onchange={handleMessageChange}
+                    onkeyup={handleKeyUp}
+                    disabled={isLoading}>
+                </lightning-input>
+                
+                <lightning-button 
+                    class="send-button"
+                    variant="brand"
+                    label="Send"
+                    onclick={sendMessage}
+                    disabled={isSendDisabled}>
+                </lightning-button>
+            </div>
+            
+            <!-- Loading Indicator -->
+            <template if:true={isLoading}>
+                <div class="loading-container">
+                    <lightning-spinner 
+                        alternative-text="Agent is typing..." 
+                        size="small">
+                    </lightning-spinner>
+                    <span class="loading-text">Agent is typing...</span>
+                </div>
+            </template>
+            
+            <!-- Conversation History as Bullet Points -->
+            <div class="conversation-history">
+                <template if:true={hasMessages}>
+                    <h3 class="conversation-title">Conversation History:</h3>
+                    <ul class="conversation-list">
+                        <template for:each={messages} for:item="message">
+                            <li key={message.id} class="conversation-item">
+                                <strong>{message.sender}:</strong> {message.text}
+                            </li>
+                        </template>
+                    </ul>
+                </template>
+            </div>
+            
+            <!-- Error Message -->
+            <template if:true={errorMessage}>
+                <div class="error-container">
+                    <lightning-formatted-text 
+                        value={errorMessage}
+                        class="error-text">
+                    </lightning-formatted-text>
+                </div>
+            </template>
+        </div>
+    </lightning-card>
+</template> 

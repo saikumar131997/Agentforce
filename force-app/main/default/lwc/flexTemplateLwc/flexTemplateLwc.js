@@ -34,11 +34,11 @@ export default class FlexTemplateLwc extends LightningElement {
         getFlexTemplateResponse({ AccName: this.accName ,rating: this.ratingValue})
         .then(result => {
             this.response = result;
-            console.log('Response: ' + this.response);
+            console.log('Response: ' + JSON.stringify(this.response));
             this.isLoading = false;
         })
         .catch(error => {
-            console.log('Error: ' + error);
+            console.log('Error: ' + JSON.stringify(error));
             this.isLoading = false;
         });
 

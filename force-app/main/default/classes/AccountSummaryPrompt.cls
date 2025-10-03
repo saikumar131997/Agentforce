@@ -1,14 +1,16 @@
 public class AccountSummaryPrompt {
     //CapabilityType='PromptTemplateType://einstein_gpt__fieldCompletion'
+    //CapabilityType='PromptTemplateType://einstein_gpt__recordSummary'
     @InvocableMethod(label='Soft Drink Orders'
                      description='Find Soft Drink for Account'
-                     CapabilityType='PromptTemplateType://einstein_gpt__recordSummary')
+                     CapabilityType='PromptTemplateType://einstein_gpt__fieldCompletion')
     public static List<Response> getSoftDrinkData(List<Request> requests) {
         // Validate the expected number of requests as an input
         if (requests.size() != 1)
             throw new ListException('The requests list must contain one entry only');
-        Account acc = requests[0].objectToSummarize;
-        
+       // Account acc = requests[0].objectToSummarize;
+          Account acc = requests[0].RelatedEntity;
+
         List<Soft_Drink_Order__c> SoftDrinkOrders =
             [SELECT Id,Soft_Drink__r.Name ,Quantity__c from Soft_Drink_Order__c 
              WHERE Account__c = :acc.Id ];
@@ -49,7 +51,9 @@ public class AccountSummaryPrompt {
     
     public class Request {
         @InvocableVariable(required=true)
-        public Account objectToSummarize;
+       // public Account objectToSummarize;
+        public Account RelatedEntity;
+
     }
     
     public class Response {
